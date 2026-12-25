@@ -95,4 +95,237 @@
       padding: 10px;
       font-size: 0.84rem;
       white-space: pre-wrap;
-      margin-top:
+      margin-top: 6px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      border: 1px solid var(--ok);
+      color: #a7f3d0;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Hybrid Out Studio</h1>
+      <span class="badge">Custom + Hybrid</span>
+    </header>
+
+    <div class="card">
+      <h2>1. Upload Base & Outfit Photos</h2>
+      <div class="grid2">
+        <div class="pick" onclick="baseInput.click()">
+          <div id="baseLabel">Tap: Base Person / Custom Photo</div>
+          <input id="baseInput" type="file" accept="image/*" hidden />
+        </div>
+        <div class="pick" onclick="garmentInput.click()">
+          <div id="garmentLabel">Tap: Outfit / Saree / Kurti PNG</div>
+          <input id="garmentInput" type="file" accept="image/*" hidden />
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label for="outfitType">Outfit Category</label>
+          <select id="outfitType">
+            <option>Saree</option>
+            <option>Kurti / Tunic</option>
+            <option>Lehenga</option>
+            <option>Salwar Suit</option>
+            <option>Western Dress</option>
+            <option>Shirt / Jacket</option>
+            <option>Custom Garment</option>
+          </select>
+        </div>
+        <div>
+          <label for="blendMode">Canvas Blend Mode</label>
+          <select id="blendMode" onchange="drawCanvas()">
+            <option value="source-over">Normal</option>
+            <option value="multiply">Multiply (Fabric shade)</option>
+            <option value="screen">Screen (Light overlay)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label>Move X: <span id="xVal">0</span>px</label>
+          <input id="posX" type="range" min="-220" max="220" value="0" oninput="drawCanvas()" />
+        </div>
+        <div>
+          <label>Move Y: <span id="yVal">0</span>px</label>
+          <input id="posY" type="range" min="-220" max="220" value="0" oninput="drawCanvas()" />
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label>Scale: <span id="sVal">100</span>%</label>
+          <input id="scale" type="range" min="25" max="220" value="100" oninput="drawCanvas()" />
+        </div>
+        <div>
+          <label>Opacity: <span id="oVal">95</span>%</label>
+          <input id="opacity" type="range" min="10" max="100" value="95" oninput="drawCanvas()" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Live Composite Preview</h2>
+      <canvas id="stage" width="600" height="800"></canvas>
+
+      <label for="details">Voiceover & Prompt Details</label>
+      <input id="details" type="text" placeholder="e.g., Maroon Kanjeevaram silk, festive offer, cotton comfort" />
+
+      <label for="lang">Voiceover Language</label>
+      <select id="lang">
+        <option value="en-IN">English (India)</option>
+        <option value="te-IN">Telugu (తెలుగు)</option>
+        <option value="hi-IN">Hindi (हिन्दी)</option>
+      </select>
+
+      <div class="btns">
+        <button class="btn" onclick="generateStudio()">Generate Prompts & Voiceover</button>
+        <button class="btn btn-ok" onclick="exportPng()">Export PNG</button>
+        <button class="btn btn-sec" onclick="playVo()">Play Voice</button>
+        <button class="btn btn-sec" onclick="stopVo()">Stop</button>
+      </div>
+    </div>
+
+    <div class="card" id="outCard" style="display:none">
+      <h2>3. Ready-to-Copy Outputs</h2>
+      <strong>10s Video Prompt</strong>
+      <div id="vidPrompt" class="out"></div>
+      <strong style="display:block;margin-top:10px">Voiceover Script</strong>
+      <div id="voScript" class="out"></div>
+      <div class="btns">
+        <button class="btn btn-sec" onclick="copyBox('vidPrompt')">Copy Video Prompt</button>
+        <button class="btn btn-sec" onclick="copyBox('voScript')">Copy Voiceover</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Done!</div>
+
+  <script>
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    let baseImg = null;
+    let garmentImg = null;
+
+    function loadFile(inputEl, labelId, cb) {
+      inputEl.addEventListener('change', (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        document.getElementById(labelId).textContent = f.name;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => cb(img);
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(f);
+      });
+    }
+
+    loadFile(baseInput, 'baseLabel', (img) => { baseImg = img; drawCanvas(); });
+    loadFile(garmentInput, 'garmentLabel', (img) => { garmentImg = img; drawCanvas(); });
+
+    function drawCanvas() {
+      const x = +posX.value;
+      const y = +posY.value;
+      const sc = +scale.value / 100;
+      const op = +opacity.value / 100;
+      xVal.textContent = x;
+      yVal.textContent = y;
+      sVal.textContent = scale.value;
+      oVal.textContent = opacity.value;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#121621';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (baseImg) {
+        const ratio = Math.min(canvas.width / baseImg.width, canvas.height / baseImg.height);
+        const w = baseImg.width * ratio;
+        const h = baseImg.height * ratio;
+        ctx.drawImage(baseImg, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+      }
+
+      if (garmentImg) {
+        ctx.save();
+        ctx.globalAlpha = op;
+        ctx.globalCompositeOperation = blendMode.value;
+        const baseW = canvas.width * 0.72 * sc;
+        const baseH = (garmentImg.height / garmentImg.width) * baseW;
+        const cx = (canvas.width - baseW) / 2 + x;
+        const cy = (canvas.height - baseH) / 2 + y;
+        ctx.drawImage(garmentImg, cx, cy, baseW, baseH);
+        ctx.restore();
+      }
+    }
+
+    function exportPng() {
+      const link = document.createElement('a');
+      link.download = 'outfit-composite.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      toast('PNG exported!');
+    }
+
+    function generateStudio() {
+      const type = outfitType.value;
+      const details = detailsInput().trim() || 'clean fit and natural fabric texture';
+      const l = lang.value;
+
+      vidPrompt.textContent =
+`[10s Showcase | ${type}] Animate this composite ${type.toLowerCase()} preview into a smooth 10-second vertical clip. Keep the garment color, border, and pattern consistent. 0-3s gentle push-in, 3-7s slight turn with subtle cloth movement, 7-10s clean framing.`;
+
+      if (l === 'te-IN') {
+        voScript.textContent = `ఈ ${type} డిజైన్ చూడండి. ${details}.`;
+      } else if (l === 'hi-IN') {
+        voScript.textContent = `देखिए यह ${type} कलेक्शन। ${details}।`;
+      } else {
+        voScript.textContent = `Check out this ${type} look: ${details}.`;
+      }
+      outCard.style.display = 'block';
+    }
+
+    function detailsInput() { return document.getElementById('details').value; }
+
+    function playVo() {
+      if (!('speechSynthesis' in window)) return toast('Voice not supported');
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(voScript.textContent || detailsInput() || 'Outfit preview');
+      u.lang = lang.value;
+      speechSynthesis.speak(u);
+    }
+
+    function stopVo() {
+      if ('speechSynthesis' in window) speechSynthesis.cancel();
+    }
+
+    function copyBox(id) {
+      navigator.clipboard.writeText(document.getElementById(id).textContent);
+      toast('Copied!');
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => (el.style.display = 'none'), 1600);
+    }
+
+    drawCanvas();
+  </script>
+</body>
+</html>
