@@ -470,7 +470,7 @@
       }
     });
 
-    function generatePrompts() {
+  function generatePrompts() {
       const outfitType = document.getElementById('outfitType').value;
       const details = document.getElementById('promptDetails').value.trim();
       const lang = document.getElementById('voLang').value;
@@ -481,10 +481,17 @@
         `Natural draping, sharp fabric texture, realistic pleats and studio shadows. ` +
         `Details: ${details}.`;
 
+      const outfitTe = {
+        Saree: 'చీర',
+        Lehenga: 'లెహంగా',
+        Kurti: 'కుర్తీ',
+        Western: 'వెస్ట్రన్ డ్రెస్'
+      }[outfitType] || outfitType;
+
       let vo = '';
-      if (lang === 'te-IN') {
-        vo = `ఇది మీ హైబ్రిడ్ అవుట్ స్టూడియో ఏఐ ట్రై-ఆన్ ప్రివ్యూ. ${outfitType} డిజైన్ మరియు రంగు మీ మోడల్‌పై సహజంగా సెట్ చేయబడింది.`;
-      } else if (lang === 'hi-IN') {
+      if (lang.startsWith('te')) {
+        vo = `హైబ్రిడ్ అవుట్ స్టూడియోలో ${outfitTe} ట్రై-ఆన్ ప్రివ్యూ రెడీ అయింది. మోడల్ ముఖం, భంగిమ మారకుండా ${outfitTe} డిజైన్ మరియు రంగు చాలా సహజంగా సెట్ అయ్యాయి. ${details ? 'వివరాలు: ' + details : ''}`;
+      } else if (lang.startsWith('hi')) {
         vo = `यह आपका हाइब्रिड आउट स्टूडियो एआई ट्राई-ऑन प्रीव्यू है। ${outfitType} का लुक आपके मॉडल पर बिल्कुल स्वाभाविक लग रहा है।`;
       } else {
         vo = `Here is your Hybrid Out Studio AI try-on preview, showing the ${outfitType} realistically draped on the model.`;
@@ -494,23 +501,19 @@
       document.getElementById('voOut').textContent = vo;
     }
 
+    document.getElementById('voLang').addEventListener('change', generatePrompts);
     document.getElementById('genPromptsBtn').addEventListener('click', generatePrompts);
 
-    document.getElementById('exportBtn').addEventListener('click', () => {
-      const link = document.createElement('a');
-      link.download = 'hybrid-out-studio-tryon.png';
-      if (aiResultImg.style.display === 'block' && aiResultImg.src) {
-        link.href = aiResultImg.src;
-      } else {
-        link.href = canvas.toDataURL('image/png');
-      }
-      link.click();
-    });
-
     document.getElementById('playBtn').addEventListener('click', () => {
-      const text = document.getElementById('voOut').textContent;
+      const text = document.getElementById('voOut').textContent.trim();
+      if (!text) return;
+      const lang = document.getElementById('voLang').value;
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = document.getElementById('voLang').value;
+      const voices = window.speechSynthesis.getVoices();
+      const match =
+        voices.find(v => v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())) || null;
+      if (match) u.voice = match;
+      u.lang = match ? match.lang : lang;
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
     });
