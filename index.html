@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hybrid Out Studio</title>
+  <title>Hybrid Out Studio — AI Virtual Try-On</title>
   <style>
     :root {
       --bg: #0f1117;
@@ -13,6 +13,7 @@
       --muted: #9ca3af;
       --accent: #e11d48;
       --ok: #10b981;
+      --chip: #232838;
     }
     * { box-sizing: border-box; }
     body {
@@ -22,16 +23,29 @@
       color: var(--text);
       padding: 14px;
     }
-    .wrap { max-width: 740px; margin: 0 auto; padding-bottom: 40px; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .wrap { max-width: 760px; margin: 0 auto; padding-bottom: 48px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     h1 { font-size: 1.2rem; margin: 0; }
     .badge {
       font-size: 0.72rem;
-      padding: 4px 8px;
+      padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(225, 29, 72, 0.18);
+      background: rgba(225, 29, 72, 0.16);
+      border: 1px solid rgba(225, 29, 72, 0.45);
       color: #fda4af;
-      border: 1px solid rgba(225, 29, 72, 0.4);
+      font-weight: 600;
+    }
+    .badge-ok {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
     }
     .card {
       background: var(--card);
@@ -40,52 +54,94 @@
       padding: 14px;
       margin-bottom: 12px;
     }
-    .card h2 { font-size: 0.96rem; margin: 0 0 10px; color: #f9a8d4; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 540px) { .grid2 { grid-template-columns: 1fr; } }
-    .pick {
-      border: 1.5px dashed var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      text-align: center;
-      background: #10131b;
-      cursor: pointer;
-      font-size: 0.85rem;
-      color: var(--muted);
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 8px 0 4px; }
-    input[type="text"], textarea, select {
+    h2 {
+      font-size: 0.96rem;
+      margin: 0;
+      color: #f9a8d4;
+    }
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 560px) {
+      .grid2 { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    input[type="file"],
+    input[type="text"],
+    input[type="password"],
+    select,
+    textarea {
       width: 100%;
       background: #10131b;
       border: 1px solid var(--border);
       border-radius: 10px;
       color: var(--text);
       padding: 9px 10px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-family: inherit;
     }
-    input[type="range"] { width: 100%; accent-color: var(--accent); }
-    textarea { min-height: 68px; resize: vertical; }
-    canvas {
+    input[type="range"] {
       width: 100%;
-      max-height: 460px;
-      border-radius: 12px;
+      accent-color: var(--accent);
+      margin: 4px 0 8px;
+    }
+    textarea { min-height: 68px; resize: vertical; }
+    .stage {
+      position: relative;
       background: #0b0d12;
       border: 1px solid var(--border);
-      display: block;
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 260px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    canvas, #aiResultImg {
+      max-width: 100%;
+      max-height: 480px;
+      display: block;
+      margin: 0 auto;
+    }
+    #aiResultImg { display: none; }
+    .status-pill {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
     .btn {
       border: none;
       border-radius: 10px;
       padding: 10px 14px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 600;
       cursor: pointer;
       color: #fff;
       background: var(--accent);
-      flex: 1 1 150px;
+      flex: 1 1 140px;
     }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-sec { background: #2b3142; flex: 0 1 auto; }
     .btn-ok { background: var(--ok); flex: 0 1 auto; }
     .out {
@@ -93,22 +149,16 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px;
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       white-space: pre-wrap;
       margin-top: 6px;
+      color: #e5e7eb;
     }
-    .toast {
-      position: fixed;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #111827;
-      border: 1px solid var(--ok);
-      color: #a7f3d0;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      display: none;
+    .note {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.4;
     }
   </style>
 </head>
@@ -116,216 +166,358 @@
   <div class="wrap">
     <header>
       <h1>Hybrid Out Studio</h1>
-      <span class="badge">Custom + Hybrid</span>
+      <span class="badge">Custom + Hybrid AI Try-On</span>
     </header>
 
+    <!-- 1. Inputs & Fitting Controls -->
     <div class="card">
-      <h2>1. Upload Base & Outfit Photos</h2>
-      <div class="grid2">
-        <div class="pick" onclick="baseInput.click()">
-          <div id="baseLabel">Tap: Base Person / Custom Photo</div>
-          <input id="baseInput" type="file" accept="image/*" hidden />
-        </div>
-        <div class="pick" onclick="garmentInput.click()">
-          <div id="garmentLabel">Tap: Outfit / Saree / Kurti PNG</div>
-          <input id="garmentInput" type="file" accept="image/*" hidden />
-        </div>
+      <div class="card-head">
+        <h2>1. Model &amp; Outfit Inputs</h2>
+        <span class="badge badge-ok" id="modeBadge">Local Ready</span>
       </div>
 
       <div class="grid2">
         <div>
-          <label for="outfitType">Outfit Category</label>
+          <label for="modelFile">Model / Person Photo</label>
+          <input type="file" id="modelFile" accept="image/*" />
+        </div>
+        <div>
+          <label for="outfitFile">Outfit / Saree / Kurti Photo</label>
+          <input type="file" id="outfitFile" accept="image/*" />
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:10px;">
+        <div>
+          <label for="outfitType">Outfit Type</label>
           <select id="outfitType">
-            <option>Saree</option>
-            <option>Kurti / Tunic</option>
-            <option>Lehenga</option>
-            <option>Salwar Suit</option>
-            <option>Western Dress</option>
-            <option>Shirt / Jacket</option>
-            <option>Custom Garment</option>
+            <option value="Saree">Saree (Kanjeevaram / Silk / Cotton)</option>
+            <option value="Lehenga">Lehenga / Half-Saree</option>
+            <option value="Kurti">Kurti / Salwar Suit</option>
+            <option value="Western">Western Dress / Top</option>
           </select>
         </div>
         <div>
-          <label for="blendMode">Canvas Blend Mode</label>
-          <select id="blendMode" onchange="drawCanvas()">
-            <option value="source-over">Normal</option>
-            <option value="multiply">Multiply (Fabric shade)</option>
-            <option value="screen">Screen (Light overlay)</option>
+          <label for="fitMode">Fitting Mode</label>
+          <select id="fitMode">
+            <option value="ai">AI Smart Drape (Wear via Gemini API)</option>
+            <option value="manual">Manual Composite (Offline Canvas)</option>
           </select>
         </div>
       </div>
 
-      <div class="grid2">
+      <div class="grid2" style="margin-top:10px;">
         <div>
-          <label>Move X: <span id="xVal">0</span>px</label>
-          <input id="posX" type="range" min="-220" max="220" value="0" oninput="drawCanvas()" />
+          <label>Drape / X Adjustment: <span id="valX">0px</span></label>
+          <input type="range" id="moveX" min="-200" max="200" value="0" />
         </div>
         <div>
-          <label>Move Y: <span id="yVal">0</span>px</label>
-          <input id="posY" type="range" min="-220" max="220" value="0" oninput="drawCanvas()" />
+          <label>Pleat / Y Fit: <span id="valY">30px</span></label>
+          <input type="range" id="moveY" min="-200" max="250" value="30" />
+        </div>
+        <div>
+          <label>Scale: <span id="valS">100%</span></label>
+          <input type="range" id="scale" min="30" max="200" value="100" />
+        </div>
+        <div>
+          <label>Blend / Opacity: <span id="valO">85%</span></label>
+          <input type="range" id="opacity" min="10" max="100" value="85" />
         </div>
       </div>
 
-      <div class="grid2">
-        <div>
-          <label>Scale: <span id="sVal">100</span>%</label>
-          <input id="scale" type="range" min="25" max="220" value="100" oninput="drawCanvas()" />
-        </div>
-        <div>
-          <label>Opacity: <span id="oVal">95</span>%</label>
-          <input id="opacity" type="range" min="10" max="100" value="95" oninput="drawCanvas()" />
+      <div style="margin-top:8px;">
+        <label for="apiKey">Optional Gemini API Key (for real AI Smart Drape — saved ONLY on your phone)</label>
+        <input type="password" id="apiKey" placeholder="Paste Gemini API key to enable real AI saree draping..." />
+        <div class="note">
+          Your photos and API key are never uploaded to GitHub. Leave blank to use offline preview + ready-to-copy AI try-on prompts.
         </div>
       </div>
     </div>
 
+    <!-- 2. Live Preview -->
     <div class="card">
-      <h2>2. Live Composite Preview</h2>
-      <canvas id="stage" width="600" height="800"></canvas>
+      <div class="card-head">
+        <h2>2. Live AI Try-On Preview</h2>
+        <span class="badge" id="previewBadge">Upload photos to preview</span>
+      </div>
 
-      <label for="details">Voiceover & Prompt Details</label>
-      <input id="details" type="text" placeholder="e.g., Maroon Kanjeevaram silk, festive offer, cotton comfort" />
+      <div class="stage">
+        <canvas id="canvas" width="600" height="720"></canvas>
+        <img id="aiResultImg" alt="AI Virtual Try-On Result" />
+      </div>
+      <div class="status-pill" id="statusText">Select a Model photo and an Outfit photo above.</div>
 
-      <label for="lang">Voiceover Language</label>
-      <select id="lang">
-        <option value="en-IN">English (India)</option>
-        <option value="te-IN">Telugu (తెలుగు)</option>
-        <option value="hi-IN">Hindi (हिन्दी)</option>
-      </select>
+      <div style="margin-top:10px;">
+        <label for="promptDetails">Voiceover &amp; Prompt Details</label>
+        <input type="text" id="promptDetails" value="make her wear the saree outfit and generate - rich red Kanjeevaram silk with heavy golden zari border" />
+      </div>
+
+      <div style="margin-top:10px;">
+        <label for="voLang">Voiceover Language</label>
+        <select id="voLang">
+          <option value="te-IN">Telugu (తెలుగు)</option>
+          <option value="en-IN">English (India)</option>
+          <option value="hi-IN">Hindi (हिन्दी)</option>
+        </select>
+      </div>
 
       <div class="btns">
-        <button class="btn" onclick="generateStudio()">Generate Prompts & Voiceover</button>
-        <button class="btn btn-ok" onclick="exportPng()">Export PNG</button>
-        <button class="btn btn-sec" onclick="playVo()">Play Voice</button>
-        <button class="btn btn-sec" onclick="stopVo()">Stop</button>
+        <button class="btn" id="aiDrapeBtn">✨ AI Smart Drape (Wear)</button>
+        <button class="btn btn-sec" id="genPromptsBtn">Generate Prompts &amp; Voiceover</button>
+        <button class="btn btn-ok" id="exportBtn">Export PNG</button>
+        <button class="btn btn-sec" id="playBtn">Play Voice</button>
+        <button class="btn btn-sec" id="stopBtn">Stop</button>
       </div>
     </div>
 
-    <div class="card" id="outCard" style="display:none">
+    <!-- 3. Ready-to-Copy Outputs -->
+    <div class="card">
       <h2>3. Ready-to-Copy Outputs</h2>
-      <strong>10s Video Prompt</strong>
-      <div id="vidPrompt" class="out"></div>
-      <strong style="display:block;margin-top:10px">Voiceover Script</strong>
-      <div id="voScript" class="out"></div>
-      <div class="btns">
-        <button class="btn btn-sec" onclick="copyBox('vidPrompt')">Copy Video Prompt</button>
-        <button class="btn btn-sec" onclick="copyBox('voScript')">Copy Voiceover</button>
+      <div class="grid2" style="margin-top:10px;">
+        <div>
+          <label>AI Try-On / 10s Video Prompt</label>
+          <div class="out" id="promptOut">Tap "Generate Prompts &amp; Voiceover" to create a prompt.</div>
+        </div>
+        <div>
+          <label>Voiceover Script</label>
+          <div class="out" id="voOut">Tap "Generate Prompts &amp; Voiceover" to create a script.</div>
+        </div>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast">Done!</div>
-
   <script>
-    const canvas = document.getElementById('stage');
+    const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
-    let baseImg = null;
-    let garmentImg = null;
+    const aiResultImg = document.getElementById('aiResultImg');
+    const statusText = document.getElementById('statusText');
+    const previewBadge = document.getElementById('previewBadge');
+    const apiKeyInput = document.getElementById('apiKey');
 
-    function loadFile(inputEl, labelId, cb) {
-      inputEl.addEventListener('change', (e) => {
-        const f = e.target.files[0];
-        if (!f) return;
-        document.getElementById(labelId).textContent = f.name;
+    let modelImg = null;
+    let outfitImg = null;
+    let modelDataUrl = null;
+    let outfitDataUrl = null;
+
+    // Load saved key from local device only
+    apiKeyInput.value = localStorage.getItem('hybrid_gemini_key') || '';
+    apiKeyInput.addEventListener('change', () => {
+      localStorage.setItem('hybrid_gemini_key', apiKeyInput.value.trim());
+    });
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onload = () => cb(img);
-          img.src = ev.target.result;
-        };
-        reader.readAsDataURL(f);
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
       });
     }
 
-    loadFile(baseInput, 'baseLabel', (img) => { baseImg = img; drawCanvas(); });
-    loadFile(garmentInput, 'garmentLabel', (img) => { garmentImg = img; drawCanvas(); });
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
 
-    function drawCanvas() {
-      const x = +posX.value;
-      const y = +posY.value;
-      const sc = +scale.value / 100;
-      const op = +opacity.value / 100;
-      xVal.textContent = x;
-      yVal.textContent = y;
-      sVal.textContent = scale.value;
-      oVal.textContent = opacity.value;
-
+    function drawManualComposite() {
+      canvas.style.display = 'block';
+      aiResultImg.style.display = 'none';
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#121621';
+      ctx.fillStyle = '#0b0d12';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      if (baseImg) {
-        const ratio = Math.min(canvas.width / baseImg.width, canvas.height / baseImg.height);
-        const w = baseImg.width * ratio;
-        const h = baseImg.height * ratio;
-        ctx.drawImage(baseImg, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+      if (modelImg) {
+        const ratio = Math.min(canvas.width / modelImg.width, canvas.height / modelImg.height);
+        const w = modelImg.width * ratio;
+        const h = modelImg.height * ratio;
+        const x = (canvas.width - w) / 2;
+        const y = (canvas.height - h) / 2;
+        ctx.drawImage(modelImg, x, y, w, h);
       }
 
-      if (garmentImg) {
+      if (outfitImg) {
+        const mx = Number(document.getElementById('moveX').value);
+        const my = Number(document.getElementById('moveY').value);
+        const sc = Number(document.getElementById('scale').value) / 100;
+        const op = Number(document.getElementById('opacity').value) / 100;
+
+        document.getElementById('valX').textContent = mx + 'px';
+        document.getElementById('valY').textContent = my + 'px';
+        document.getElementById('valS').textContent = Math.round(sc * 100) + '%';
+        document.getElementById('valO').textContent = Math.round(op * 100) + '%';
+
+        const baseW = canvas.width * 0.65 * sc;
+        const ratio = outfitImg.height / outfitImg.width;
+        const w = baseW;
+        const h = baseW * ratio;
+        const x = (canvas.width - w) / 2 + mx;
+        const y = (canvas.height - h) / 2 + my;
+
         ctx.save();
         ctx.globalAlpha = op;
-        ctx.globalCompositeOperation = blendMode.value;
-        const baseW = canvas.width * 0.72 * sc;
-        const baseH = (garmentImg.height / garmentImg.width) * baseW;
-        const cx = (canvas.width - baseW) / 2 + x;
-        const cy = (canvas.height - baseH) / 2 + y;
-        ctx.drawImage(garmentImg, cx, cy, baseW, baseH);
+        ctx.drawImage(outfitImg, x, y, w, h);
         ctx.restore();
       }
-    }
 
-    function exportPng() {
-      const link = document.createElement('a');
-      link.download = 'outfit-composite.png';
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-      toast('PNG exported!');
-    }
-
-    function generateStudio() {
-      const type = outfitType.value;
-      const details = detailsInput().trim() || 'clean fit and natural fabric texture';
-      const l = lang.value;
-
-      vidPrompt.textContent =
-`[10s Showcase | ${type}] Animate this composite ${type.toLowerCase()} preview into a smooth 10-second vertical clip. Keep the garment color, border, and pattern consistent. 0-3s gentle push-in, 3-7s slight turn with subtle cloth movement, 7-10s clean framing.`;
-
-      if (l === 'te-IN') {
-        voScript.textContent = `ఈ ${type} డిజైన్ చూడండి. ${details}.`;
-      } else if (l === 'hi-IN') {
-        voScript.textContent = `देखिए यह ${type} कलेक्शन। ${details}।`;
-      } else {
-        voScript.textContent = `Check out this ${type} look: ${details}.`;
+      if (modelImg && outfitImg) {
+        previewBadge.textContent = 'Manual Composite Preview';
+        previewBadge.className = 'badge';
+        statusText.textContent = 'Offline composite active. For real AI draping, tap "AI Smart Drape (Wear)" with your Gemini API key.';
       }
-      outCard.style.display = 'block';
     }
 
-    function detailsInput() { return document.getElementById('details').value; }
+    document.getElementById('modelFile').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      modelDataUrl = await readFileAsDataUrl(f);
+      modelImg = await loadImage(modelDataUrl);
+      drawManualComposite();
+    });
 
-    function playVo() {
-      if (!('speechSynthesis' in window)) return toast('Voice not supported');
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(voScript.textContent || detailsInput() || 'Outfit preview');
-      u.lang = lang.value;
-      speechSynthesis.speak(u);
+    document.getElementById('outfitFile').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      outfitDataUrl = await readFileAsDataUrl(f);
+      outfitImg = await loadImage(outfitDataUrl);
+      drawManualComposite();
+    });
+
+    ['moveX', 'moveY', 'scale', 'opacity'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', drawManualComposite);
+    });
+
+    function parseDataUrl(url) {
+      const [meta, data] = url.split(',');
+      const mime = meta.match(/:(.*?);/)[1];
+      return { mime, data };
     }
 
-    function stopVo() {
-      if ('speechSynthesis' in window) speechSynthesis.cancel();
+    document.getElementById('aiDrapeBtn').addEventListener('click', async () => {
+      if (!modelDataUrl || !outfitDataUrl) {
+        statusText.textContent = 'Please upload both a Model photo and an Outfit photo first.';
+        return;
+      }
+      const key = apiKeyInput.value.trim();
+      const outfitType = document.getElementById('outfitType').value;
+      const details = document.getElementById('promptDetails').value.trim();
+
+      if (!key) {
+        generatePrompts();
+        statusText.textContent = 'No API key entered. Prompts generated below so you can paste both images directly into Gemini / Jio AI Media Studio!';
+        return;
+      }
+
+      const btn = document.getElementById('aiDrapeBtn');
+      btn.disabled = true;
+      statusText.textContent = 'Calling Gemini AI to realistically drape the ' + outfitType + ' onto the model...';
+      previewBadge.textContent = 'Generating AI Try-On...';
+
+      try {
+        const m = parseDataUrl(modelDataUrl);
+        const o = parseDataUrl(outfitDataUrl);
+        const instruction =
+          `Virtual try-on edit: Make the person in the first image realistically wear the ${outfitType} shown in the second image. ` +
+          `Keep the model's exact face, expression, hair, jewelry, pose, hands, and background unchanged. ` +
+          `Naturally drape the fabric with realistic pleats, folds, shadows, and lighting matching the photo. ` +
+          `${details}`;
+
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: instruction },
+                  { inline_data: { mime_type: m.mime, data: m.data } },
+                  { inline_data: { mime_type: o.mime, data: o.data } }
+                ]
+              }],
+              generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+            })
+          }
+        );
+
+        const json = await resp.json();
+        if (!resp.ok) {
+          throw new Error(json.error?.message || 'API request failed');
+        }
+
+        const parts = json.candidates?.[0]?.content?.parts || [];
+        const imgPart = parts.find((p) => p.inlineData || p.inline_data);
+        if (!imgPart) {
+          throw new Error('Model returned text only (no image). Check that your API key supports image generation.');
+        }
+        const raw = imgPart.inlineData || imgPart.inline_data;
+        const mime = raw.mimeType || raw.mime_type || 'image/png';
+        aiResultImg.src = `data:${mime};base64,${raw.data}`;
+        aiResultImg.style.display = 'block';
+        canvas.style.display = 'none';
+        previewBadge.textContent = 'AI Try-On: Seamless Fit Applied';
+        previewBadge.className = 'badge badge-ok';
+        statusText.textContent = 'Done! Tap "Export PNG" to save your try-on image.';
+      } catch (err) {
+        statusText.textContent = 'AI Try-On error: ' + err.message;
+        previewBadge.textContent = 'Try-On Failed';
+        previewBadge.className = 'badge';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    function generatePrompts() {
+      const outfitType = document.getElementById('outfitType').value;
+      const details = document.getElementById('promptDetails').value.trim();
+      const lang = document.getElementById('voLang').value;
+
+      const prompt =
+        `Realistic virtual try-on: Dress the model from Image 1 in the ${outfitType} from Image 2. ` +
+        `Preserve face, identity, pose, hands, jewelry, and background exactly. ` +
+        `Natural draping, sharp fabric texture, realistic pleats and studio shadows. ` +
+        `Details: ${details}.`;
+
+      let vo = '';
+      if (lang === 'te-IN') {
+        vo = `ఇది మీ హైబ్రిడ్ అవుట్ స్టూడియో ఏఐ ట్రై-ఆన్ ప్రివ్యూ. ${outfitType} డిజైన్ మరియు రంగు మీ మోడల్‌పై సహజంగా సెట్ చేయబడింది.`;
+      } else if (lang === 'hi-IN') {
+        vo = `यह आपका हाइब्रिड आउट स्टूडियो एआई ट्राई-ऑन प्रीव्यू है। ${outfitType} का लुक आपके मॉडल पर बिल्कुल स्वाभाविक लग रहा है।`;
+      } else {
+        vo = `Here is your Hybrid Out Studio AI try-on preview, showing the ${outfitType} realistically draped on the model.`;
+      }
+
+      document.getElementById('promptOut').textContent = prompt;
+      document.getElementById('voOut').textContent = vo;
     }
 
-    function copyBox(id) {
-      navigator.clipboard.writeText(document.getElementById(id).textContent);
-      toast('Copied!');
-    }
+    document.getElementById('genPromptsBtn').addEventListener('click', generatePrompts);
 
-    function toast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.style.display = 'block';
-      setTimeout(() => (el.style.display = 'none'), 1600);
-    }
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = 'hybrid-out-studio-tryon.png';
+      if (aiResultImg.style.display === 'block' && aiResultImg.src) {
+        link.href = aiResultImg.src;
+      } else {
+        link.href = canvas.toDataURL('image/png');
+      }
+      link.click();
+    });
 
-    drawCanvas();
+    document.getElementById('playBtn').addEventListener('click', () => {
+      const text = document.getElementById('voOut').textContent;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = document.getElementById('voLang').value;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    });
+
+    document.getElementById('stopBtn').addEventListener('click', () => {
+      window.speechSynthesis.cancel();
+    });
   </script>
 </body>
 </html>
